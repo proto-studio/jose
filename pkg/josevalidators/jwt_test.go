@@ -14,6 +14,8 @@ import (
 )
 
 func TestBug(t *testing.T) {
+	jose.EnableNone()
+	defer jose.DisableNone()
 	jwtStr := "eyJhbGciOiJub25lIn0.eyJzY29wZSI6Im9wZW5pZCIsInJlc3BvbnNlX3R5cGUiOiJjb2RlIiwicmVkaXJlY3RfdXJpIjoiaHR0cHM6Ly9kZW1vLmNlcnRpZmljYXRpb24ub3BlbmlkLm5ldC90ZXN0L1N3Nm1VdU0xa3BEU205dC9jYWxsYmFjayIsInN0YXRlIjoiREFRVnF6b2hLbyIsIm5vbmNlIjoiOVBwaXFiZlR0eCIsImNsaWVudF9pZCI6Ijc0ZTYyYWZlLWUyYTctNDRiMS1iZTlkLTRkOTUwMWIyNWMzMSJ9."
 
 	jwt, err := josevalidators.JWT().Apply(context.Background(), jwtStr)
@@ -26,6 +28,8 @@ func TestBug(t *testing.T) {
 }
 
 func TestJWTOutputTypes(t *testing.T) {
+	jose.EnableNone()
+	defer jose.DisableNone()
 	jwtStr := "eyJhbGciOiJub25lIn0.eyJzY29wZSI6Im9wZW5pZCJ9."
 
 	t.Run("Apply returns *jose.JWT", func(t *testing.T) {
