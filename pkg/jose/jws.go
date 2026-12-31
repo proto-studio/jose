@@ -285,7 +285,7 @@ func (jws *JWS) Verify(jwk *JWK) bool {
 // In the case of duplicate values, protected values take priority.
 // The compact JWS form only has protected headers.
 //
-// If the protected value is not properly encoded, this function will return an error.
+// If the protected value is not properly encoded or is not a JSON object, this function will return an error.
 func (jws *JWS) FullHeader() (Header, error) {
 	header := make(Header)
 
@@ -297,6 +297,10 @@ func (jws *JWS) FullHeader() (Header, error) {
 		err = json.Unmarshal(protectedData, &header)
 		if err != nil {
 			return nil, err
+		}
+		// JSON null decodes without an error but leaves the map nil.
+		if header == nil {
+			return nil, errors.New("protected header must be a JSON object")
 		}
 	}
 
