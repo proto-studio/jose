@@ -70,3 +70,40 @@ func TestJWS_Verify_Expanded_InvalidHeader(t *testing.T) {
 		t.Error("expected the valid signature to be accepted")
 	}
 }
+
+// Requirements:
+// - A protected header of null is an error, not a panic, when there is also an unprotected header.
+// - Verify rejects it in both forms, and still accepts a valid signature after it.
+func TestJWS_NullProtectedHeader(t *testing.T) {
+	secret := []byte("test-secret-for-crit-header-tests")
+	jwk := &jose.JWK{Kty: "oct", Alg: "HS256", K: base64url.Encode(secret)}
+	payload := base64url.Encode([]byte(`{"sub":"test"}`))
+	valid, err := jose.NewHS256(secret).Sign("JWT", []byte(payload))
+	if err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+	null := base64url.Encode([]byte("null"))
+	unprotected := jose.Header{"alg": "HS256"}
+
+	t.Run("flat", func(t *testing.T) {
+		jws := &jose.JWS{Payload: payload, Protected: null, Header: unprotected, Signature: valid.Signature}
+		if _, err := jws.FullHeader(); err == nil {
+			t.Error("FullHeader: expected an error")
+		}
+		if jws.Verify(jwk) {
+			t.Error("Verify: expected false")
+		}
+	})
+	t.Run("expanded", func(t *testing.T) {
+		jws := &jose.JWS{Payload: payload, Header: unprotected, Signatures: []jose.Signature{
+			{Protected: null, Header: jose.Header{"kid": "a"}, Signature: valid.Signature},
+		}}
+		if jws.Verify(jwk) {
+			t.Error("expected false when the only signature has a null header")
+		}
+		jws.Signatures = append(jws.Signatures, *valid)
+		if !jws.Verify(jwk) {
+			t.Error("expected the valid signature to be accepted")
+		}
+	})
+}
