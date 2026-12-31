@@ -226,6 +226,8 @@ func (jws *JWS) Flatten() error {
 }
 
 // Verify returns a boolean indicating if the signature is valid based on the provided JWT.
+//
+// Signatures with a "crit" header are never valid because no critical extensions are supported.
 func (jws *JWS) Verify(jwk *JWK) bool {
 	if jwk == nil {
 		return false
@@ -234,6 +236,11 @@ func (jws *JWS) Verify(jwk *JWK) bool {
 	header, err := jws.FullHeader()
 
 	if err != nil {
+		return false
+	}
+
+	// RFC 7515 section 4.1.11: a JWS with critical extensions we don't understand is invalid, and we don't implement any.
+	if _, ok := header[HeaderCrit]; ok {
 		return false
 	}
 
@@ -246,7 +253,15 @@ func (jws *JWS) Verify(jwk *JWK) bool {
 
 	if jws.Signatures != nil {
 		for i := range jws.Signatures {
-			if alg.Verify(&jws.Signatures[i], []byte(jws.Payload)) {
+			sig := &jws.Signatures[i]
+			sigHeader, err := (&JWS{Protected: sig.Protected, Header: sig.Header}).FullHeader()
+			if err != nil {
+				continue
+			}
+			if _, ok := sigHeader[HeaderCrit]; ok {
+				continue
+			}
+			if alg.Verify(sig, []byte(jws.Payload)) {
 				return true
 			}
 		}
