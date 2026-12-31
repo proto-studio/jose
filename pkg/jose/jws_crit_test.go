@@ -48,3 +48,25 @@ func TestJWS_Verify_Crit(t *testing.T) {
 		})
 	}
 }
+
+// Requirements:
+// - A signature whose header can't be decoded is skipped, and a valid one after it is still accepted.
+func TestJWS_Verify_Expanded_InvalidHeader(t *testing.T) {
+	secret := []byte("test-secret-for-crit-header-tests")
+	jwk := &jose.JWK{Kty: "oct", Alg: "HS256", K: base64url.Encode(secret)}
+	payload := base64url.Encode([]byte(`{"sub":"test"}`))
+	valid, err := jose.NewHS256(secret).Sign("JWT", []byte(payload))
+	if err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+	invalid := jose.Signature{Protected: "!!!", Signature: valid.Signature}
+
+	jws := &jose.JWS{Payload: payload, Header: jose.Header{"alg": "HS256"}, Signatures: []jose.Signature{invalid}}
+	if jws.Verify(jwk) {
+		t.Error("expected a signature with an invalid header to be rejected")
+	}
+	jws.Signatures = append(jws.Signatures, *valid)
+	if !jws.Verify(jwk) {
+		t.Error("expected the valid signature to be accepted")
+	}
+}
