@@ -180,18 +180,32 @@ func (ruleSet *JWSRuleSet) Evaluate(ctx context.Context, value *jose.JWS) errors
 		currentRuleSet = currentRuleSet.parent
 	}
 
-	// When alg is not "none", a signature verification function must be configured.
-	if len(errs) == 0 {
-		head, headErr := value.FullHeader()
-		if headErr == nil {
-			if alg, _ := head[jose.HeaderAlg].(string); alg != "" && alg != "none" && !sawVerifyRule {
-				errs = append(errs, errors.Errorf(errors.CodeForbidden, signatureCtx, "Signature verification required", "Signature verification required when alg is not none"))
-			}
+	// Without a verifier nothing has checked the signature, so only an explicitly allowed unsigned JWS may pass.
+	if len(errs) == 0 && !sawVerifyRule {
+		if err := checkUnsigned(signatureCtx, value); err != nil {
+			errs = append(errs, err)
 		}
 	}
 
 	if len(errs) > 0 {
 		return errors.Join(errs...)
+	}
+	return nil
+}
+
+// checkUnsigned returns an error unless value is an unsigned JWS and unsigned JWS are enabled with jose.EnableNone().
+// It fails closed: anything that isn't clearly unsigned needs a verifier, including a missing or malformed alg.
+func checkUnsigned(ctx context.Context, value *jose.JWS) errors.ValidationError {
+	head, err := value.FullHeader()
+
+	// A JWS built from a JWT with no algorithm has no header at all.
+	noHeader := value.Protected == "" && value.Header == nil
+
+	if err != nil || value.Signatures != nil || (head[jose.HeaderAlg] != "none" && !noHeader) {
+		return errors.Errorf(errors.CodeForbidden, ctx, "Signature verification required", "Signature verification required when alg is not none")
+	}
+	if !jose.None() {
+		return errors.Errorf(errors.CodeForbidden, ctx, "Signature required", "Signature required")
 	}
 	return nil
 }

@@ -20,7 +20,7 @@ Features:
 - JWT claim handling with standard claim keys (`iss`, `sub`, `aud`, `exp`, `nbf`, `iat`, `jti`).
 - JWK and JWKS: parse, select by `alg`/`kid`, and verify JWS with a key set or a JWKS URL (HTTP caching with ETag/Last-Modified and Cache-Control).
 - Validation rule sets for JWS, JWT, JWK, and JWKS with clear, structured errors from `proto.zip/studio/validate`.
-- Optional signature verification via `WithVerifyJWK`, `WithJWKS`, or `WithJWKSURL`; `exp`/`nbf` checks; custom claim rules.
+- Signature verification via `WithVerifyJWK`, `WithJWKS`, or `WithJWKSURL`; `exp`/`nbf` checks; custom claim rules.
 
 ## Installation
 
@@ -96,19 +96,25 @@ import (
 )
 
 func main() {
+	// Example key only. Use WithJWKS or WithJWKSURL to verify against a key set.
+	key := &jose.JWK{Kty: "oct", Alg: "HS256", K: "ZXhhbXBsZS1rZXktZG8tbm90LXVzZS1pbi1wcm9kdWN0aW9u"}
+
 	ruleSet := josevalidators.JWT().
+		WithVerifyJWK(key).
 		WithClaim("scope", rules.String().Any())
 
 	ctx := context.Background()
-	token := "eyJhbGciOiJub25lIn0.eyJzY29wZSI6Im9wZW5pZCJ9."
-	var jwt *jose.JWT
-	if err := ruleSet.Apply(ctx, token, &jwt); err != nil {
+	token := "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzY29wZSI6Im9wZW5pZCJ9.pmnGGgqdGh7YsXX6Ih_TzFXWw3_V731mklPce0bYxwE"
+	jwt, err := ruleSet.Apply(ctx, token)
+	if err != nil {
 		fmt.Println(err)
 		return
 	}
 	fmt.Println(jwt.Claims["scope"]) // openid
 }
 ```
+
+Always configure a verifier. Without one, every token is rejected unless you call `jose.EnableNone()`, which accepts unsigned tokens that anyone can forge.
 
 Use the core package for signing and low-level JWS/JWT handling; use `josevalidators` when you need validation, claim rules, or verification against a JWKS URL.
 
